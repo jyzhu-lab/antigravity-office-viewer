@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build & release artifacts
+dist/
+release_stage/
+*.zip
+*.tgz
+
+# Cache & temp directories
+office-viewer-cache/
+_tmp/
+.cache/
+
+# Logs & environment
+*.log
+npm-debug.log*
+.env
+.env.*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

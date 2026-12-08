@@ -1,0 +1,32 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "office-viewer",
+  "displayName": "Office Viewer",
+  "description": "Offline Office viewer for Antigravity's side panel — preview Word (.docx/.doc with 360 DPI MathType), Excel (.xlsx/.xlsm/.xls), and PowerPoint (.pptx/.ppt).",
+  "version": "1.3.0",
+  "license": "MIT",
+  "keywords": [
+    "antigravity",
+    "mcp-apps",
+    "office",
+    "word",
+    "docx",
+    "excel",
+    "xlsx",
+    "powerpoint",
+    "pptx",
+    "mathtype"
+  ],
+  "author": {
+    "name": "JY Zhu",
+    "url": "https://github.com/jyzhu-lab"
+  },
+  "homepage": "https://github.com/jyzhu-lab/antigravity-office-viewer",
+  "repository": "https://github.com/jyzhu-lab/antigravity-office-viewer",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open the Word Document Viewer to preview a .docx or .doc file (including MathType equations or >10 MiB files)",
+    "Open the Excel Spreadsheet Viewer to browse sheets, formulas, and filter rows in an .xlsx/.xlsm/.xls workbook",
+    "Open the PowerPoint Viewer to inspect slides, speaker notes, and export a high-fidelity PDF from a .pptx/.ppt deck"
+  ]
+}

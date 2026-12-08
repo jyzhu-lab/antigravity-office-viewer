@@ -1,0 +1,24 @@
+{
+  "name": "antigravity-office-viewer",
+  "version": "1.3.0",
+  "description": "Offline in-app viewer plugin for Microsoft Word, Excel, and PowerPoint files in Google Antigravity.",
+  "license": "MIT",
+  "author": "JY Zhu",
+  "homepage": "https://github.com/jyzhu-lab/antigravity-office-viewer",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jyzhu-lab/antigravity-office-viewer.git"
+  },
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "docx-preview": "^0.4.1",
+    "esbuild": "^0.28.2",
+    "jszip": "^3.10.2",
+    "xlsx": "^0.18.5",
+    "zod": "^4.6.7"
+  }
+}
