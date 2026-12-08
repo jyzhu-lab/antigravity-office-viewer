@@ -6,19 +6,11 @@ import {
 import { renderAsync } from "docx-preview";
 import JSZip from "jszip";
 import { z } from "zod/v4";
+import { renderLargeFilePicker, type LocatedFile } from "./large-file-picker";
 
 interface FilePayload {
   name?: string;
   resourceUri?: string;
-}
-
-interface LocatedFile {
-  path: string;
-  name: string;
-  dir: string;
-  sizeBytes: number;
-  mtimeMs: number;
-  mtimeIso: string;
 }
 
 interface OutlineItem {
@@ -905,14 +897,14 @@ async function triggerWordPdfPreview(
         "info"
       );
     }
-    el.statusRight.textContent = "离线只读预览 · Office Viewer v1.3";
+    el.statusRight.textContent = "离线只读预览 · Office Viewer v1.4";
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (overlayWasVisible && !currentBytes) {
       showLargeFilePanel(msg);
     } else {
       showNotice(`Word 转 PDF 失败：${msg}`, [], "warn");
-      el.statusRight.textContent = "离线只读预览 · Office Viewer v1.3";
+      el.statusRight.textContent = "离线只读预览 · Office Viewer v1.4";
     }
   } finally {
     pdfBusy = false;
@@ -1250,124 +1242,52 @@ async function renderCurrentDocx() {
   }
 }
 
-async function showLargeFilePanel(reasonText?: string, customSearchPath?: string) {
-  el.stateOverlay.classList.remove("hidden");
-  el.stateOverlay.innerHTML = `
-    <div class="state-card large-card">
-      <div class="state-badge">大文件突破模式（突破 10 MiB 限制）</div>
-      <div class="state-title">${escapeHtml(currentFileName || "Word 文档")}</div>
-      <div class="state-detail">
-        ${escapeHtml(
-          reasonText ||
-            "该文件超出 Antigravity 默认 10 MiB 预览通道上限。可直接从下方一键调用本机 Word 高保真预览，或分片直读渲染。"
-        )}
-      </div>
-
-      <div class="lf-section">
-        <div class="lf-label">1. 本机自动定位结果</div>
-        <div id="lf-matches" class="lf-matches">
-          <div class="lf-muted">正在工作区及常用目录搜索同名文件…</div>
-        </div>
-      </div>
-
-      <div class="lf-section">
-        <div class="lf-label">2. 手动粘贴文件路径或所在文件夹（支持其他盘符）</div>
-        <div class="lf-path-row">
-          <input id="lf-path-input" type="text" placeholder="例如 /path/to/Paper.docx 或 D:\\Docs\\Paper.docx（自动去除首尾双引号）" value="${escapeHtml(customSearchPath || "")}" />
-          <button id="lf-path-go" class="btn-secondary">定位</button>
-        </div>
-      </div>
-
-      <div class="lf-section">
-        <div class="lf-label">3. 或直接拖入 / 选择本地 .docx / .doc（无 10 MiB 上限）</div>
-        <label id="lf-dropzone" class="lf-dropzone">
-          <input id="lf-file-input" type="file" accept=".docx,.doc" style="display:none" />
-          <span>点击选择本地 .docx / .doc 文件，或直接拖拽到此处</span>
-        </label>
-      </div>
-    </div>
-  `;
-
-  const pathInput = document.getElementById("lf-path-input") as HTMLInputElement;
-  const pathGo = document.getElementById("lf-path-go") as HTMLButtonElement;
-  const dropzone = document.getElementById("lf-dropzone") as HTMLLabelElement;
-  const fileInput = document.getElementById("lf-file-input") as HTMLInputElement;
-
-  const triggerLocate = async (customPath?: string) => {
-    const host = document.getElementById("lf-matches");
-    if (!host) return;
-    host.innerHTML = `<div class="lf-muted">正在搜索…</div>`;
-    try {
-      const res = await callToolJson<{ matches: LocatedFile[] }>("ov_locate_file", {
-        filename: currentFileName || "",
-        customPath: customPath || undefined,
-      });
-      const wordMatches = res.matches.filter((m) => /\.(docx|doc)$/i.test(m.name));
-      if (!wordMatches.length) {
-        host.innerHTML = `<div class="lf-muted">未在默认目录找到同名文档，请在下方粘贴完整路径或直接拖入文件。</div>`;
-        return;
-      }
-      host.innerHTML = "";
-      for (const m of wordMatches) {
-        const row = document.createElement("div");
-        row.className = "lf-match-item";
-        row.innerHTML = `
-          <div class="lf-match-info">
-            <div class="lf-match-name">${escapeHtml(m.name)} <span class="lf-size">${escapeHtml(formatBytes(m.sizeBytes))}</span></div>
-            <div class="lf-match-path" title="${escapeHtml(m.path)}">${escapeHtml(m.dir)} · ${escapeHtml(formatTime(m.mtimeIso))}</div>
-          </div>
-          <div class="lf-match-btns">
-            <button class="btn-primary act-pdf" title="调用本机 Word 转缓存 PDF 并在 Antigravity 原生 PDF 预览器打开（100% 还原公式与分页）">Word 高保真 PDF</button>
-            <button class="btn-secondary act-chunk" title="不启动 Word，直接分片读入当前标签页渲染">分片直读</button>
-            <button class="btn-ghost act-ext" title="用本地 Microsoft Word 打开">外部打开</button>
-          </div>
-        `;
-        row.querySelector(".act-pdf")?.addEventListener("click", () => {
+async function showLargeFilePanel(
+  reasonText?: string,
+  customSearchPath?: string,
+  preferLargeOnly = false
+) {
+  renderLargeFilePicker({
+    overlayEl: el.stateOverlay,
+    badgeText: "大文件突破模式（突破 10 MiB 限制）",
+    defaultTitle: "Word 文档",
+    fileName: currentFileName,
+    reasonText:
+      reasonText ||
+      "该文件超出 Antigravity 默认 10 MiB 预览通道上限。可直接从下方一键调用本机 Word 高保真预览，或分片直读渲染。",
+    customSearchPath,
+    preferLargeOnly,
+    extRegex: /\.(docx|doc)$/i,
+    acceptAttr: ".docx,.doc",
+    dropLabel: "点击选择本地 .docx / .doc 文件，或直接拖拽到此处",
+    pathPlaceholder: "例如 /path/to/Paper.docx 或 D:\\Docs\\Project（自动去除首尾双引号）",
+    callTool: callToolJson,
+    actions: [
+      {
+        label: "Word 高保真 PDF",
+        variant: "primary",
+        title: "调用本机 Word 转缓存 PDF 并在 Antigravity 原生 PDF 预览器打开（100% 还原公式与分页）",
+        onClick: (m) => {
           currentLocalPath = m.path;
           currentFileName = m.name;
           void triggerWordPdfPreview(m.path, false);
-        });
-        row.querySelector(".act-chunk")?.addEventListener("click", () => {
-          void loadLocalFileChunked(m.path);
-        });
-        row.querySelector(".act-ext")?.addEventListener("click", () => {
-          void callToolJson("ov_open_external", { filePath: m.path });
-        });
-        host.appendChild(row);
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      host.innerHTML = `<div class="lf-muted">自动搜索未就绪（${escapeHtml(msg)}），可直接使用下方本地拖入读取。</div>`;
-    }
-  };
-
-  pathGo.addEventListener("click", () => {
-    void triggerLocate(pathInput.value.trim());
+        },
+      },
+      {
+        label: "分片直读",
+        variant: "secondary",
+        title: "不启动 Word，直接分片读入当前标签页渲染",
+        onClick: (m) => void loadLocalFileChunked(m.path),
+      },
+      {
+        label: "外部打开",
+        variant: "ghost",
+        title: "用本地 Microsoft Word 打开",
+        onClick: (m) => void callToolJson("ov_open_external", { filePath: m.path }),
+      },
+    ],
+    onBrowserFile: (f) => void loadBrowserFile(f),
   });
-  pathInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") void triggerLocate(pathInput.value.trim());
-  });
-
-  fileInput.addEventListener("change", () => {
-    const f = fileInput.files?.[0];
-    if (f) void loadBrowserFile(f);
-  });
-
-  dropzone.addEventListener("dragover", (e) => {
-    e.preventDefault();
-    dropzone.classList.add("drag-over");
-  });
-  dropzone.addEventListener("dragleave", () => {
-    dropzone.classList.remove("drag-over");
-  });
-  dropzone.addEventListener("drop", (e) => {
-    e.preventDefault();
-    dropzone.classList.remove("drag-over");
-    const f = e.dataTransfer?.files?.[0];
-    if (f) void loadBrowserFile(f);
-  });
-
-  void triggerLocate(customSearchPath);
 }
 
 async function loadFile(file: FilePayload | null | undefined) {
@@ -1404,12 +1324,14 @@ async function loadFile(file: FilePayload | null | undefined) {
   } catch (err) {
     loadedUri = null;
     const msg = err instanceof Error ? err.message : String(err);
-    const isTooLarge = /10\s*m|size|limit|large|exceed|too big/i.test(msg);
+    const isTooLarge = /10\s*m|size|limit|large|exceed|too big|failed to read antigravity-file/i.test(msg);
     el.fileMeta.textContent = isTooLarge ? "> 10 MiB" : "直读受限";
     void showLargeFilePanel(
       isTooLarge
-        ? `该文件超过 Antigravity 默认 10 MiB 预览通道上限（${msg}）。可从下方一键使用本机 Word 高保真转 PDF 预览，或分片直读渲染：`
-        : `默认通道未能直接读取（${msg}）。你可以通过下方大文件通道继续预览：`
+        ? `该文件疑似超过 Antigravity 默认 10 MiB 预览通道上限（${msg}），已自动优先筛选 > 10 MiB 的同名文件：`
+        : `默认通道未能直接读取（${msg}）。你可以通过下方大文件通道继续预览：`,
+      undefined,
+      isTooLarge
     );
   }
 }
@@ -1538,7 +1460,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 const app = new App(
-  { name: "OfficeWordViewer", version: "1.3.0" },
+  { name: "OfficeWordViewer", version: "1.4.0" },
   {},
   { autoResize: false }
 );

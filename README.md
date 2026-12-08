@@ -9,7 +9,7 @@
 <p><sub>100% Offline &bull; 360 DPI MathType / WMF / EMF Equations &bull; &gt;10 MiB Large-File Mode &bull; Word / Excel / PowerPoint &bull; Zero Node.js Setup</sub></p>
 
 <p>
-  <a href="https://github.com/jyzhu-lab/antigravity-office-viewer/releases/latest"><img src="https://img.shields.io/badge/version-v1.3.0-2563eb?style=flat-square" alt="Version v1.3.0" /></a>
+  <a href="https://github.com/jyzhu-lab/antigravity-office-viewer/releases/latest"><img src="https://img.shields.io/badge/version-v1.4.0-2563eb?style=flat-square" alt="Version v1.4.0" /></a>
   <img src="https://img.shields.io/badge/Antigravity_App-v2.34.0+-4285F4?style=flat-square" alt="Antigravity App v2.34.0+" />
   <img src="https://img.shields.io/badge/Formats-Word_%7C_Excel_%7C_PowerPoint-15803d?style=flat-square" alt="Word | Excel | PowerPoint" />
   <img src="https://img.shields.io/badge/Runtime-Bundled_Node.js_%C2%B7_Zero_Setup-0f766e?style=flat-square" alt="Bundled Node.js · Zero Setup" />
@@ -43,7 +43,7 @@
 | **360 DPI MathType / WMF / EMF Equations** | Automatically detects embedded Windows WMF/EMF vector previews & `<w:object>` OLE equations (such as MathType 6/7) inside `.docx` packages, batch-renders them to crisp 360 DPI transparent PNGs via built-in Windows GDI+ (`~0.3–0.5s` per document, **zero Word startup required**), and upgrades `<w:object>` inline to `<w:drawing><wp:inline>` in memory. |
 | **Microsoft Excel**<br/>`.xlsx` &bull; `.xlsm` &bull; `.xls` | 100% pure-JS offline SheetJS engine with multi-sheet tabs, sticky column headers & row numbers, merged cell (`rowspan`/`colspan`) support, interactive formula bar showing both `=FORMULA` and formatted value, real-time `Ctrl+F` search with **matching-rows-only** filter (keeping the header row), automatic pagination (`500 rows/page`, up to `120` columns), and one-click TSV copy. |
 | **Microsoft PowerPoint**<br/>`.pptx` &bull; `.ppt` | 100% print-fidelity `1440 px` slide rendering via local PowerPoint / WPS Presentation COM with local hash-keyed disk caching (instant reopen on cache hit; never closes your open PowerPoint window), lazy-loaded thumbnail filmstrip, responsive grid overview, keyboard slide navigation, fit-to-screen & `50%–250%` zoom, speaker notes + extracted slide/table text drawer, full-deck search, and one-click high-fidelity PDF preview. |
-| **&gt;10 MiB Large-File Breakthrough Mode** | Automatically activates whenever a file exceeds Antigravity's built-in `10 MiB` `antigravity-file://` resource cap — providing (1) local auto-locator, (2) manual path/folder paste (auto-strips quotes & `file:///` URIs), and (3) drag-and-drop / file picker with no `10 MiB` ceiling, powered by a `512 KiB` chunked MCP IPC reader with live progress feedback. |
+| **&gt;10 MiB Large-File Breakthrough Mode** | Automatically activates whenever a file exceeds Antigravity's built-in `10 MiB` `antigravity-file://` resource cap — providing (1) workspace-first &amp; pinned-folder auto-locator with automatic `&gt;10 MiB` filtering, full non-truncated paths + tail folder highlight + timestamp, live path keyword filtering, and 1-click folder pinning, (2) manual path/folder paste (auto-strips quotes &amp; `file:///` URIs), and (3) drag-and-drop / file picker with no `10 MiB` ceiling, powered by a `512 KiB` chunked MCP IPC reader with live progress feedback. |
 | **One-Click High-Fidelity PDF Preview** | Converts complex Word (`.docx`/`.doc`) or PowerPoint (`.pptx`/`.ppt`) files silently via local Microsoft Office / WPS COM into a cached PDF and opens it directly in Antigravity's native PDF side pane (with fallback to save alongside the source file or open in your OS PDF reader). |
 
 ### Highlighted Engineering Details
@@ -81,7 +81,7 @@ git clone https://github.com/jyzhu-lab/antigravity-office-viewer.git ~/.gemini/c
 
 ### Method 2: One-Click Install Scripts
 
-1. Download and extract [`office-viewer-v1.3.0.zip`](https://github.com/jyzhu-lab/antigravity-office-viewer/releases/latest) (or clone this repository).
+1. Download and extract [`office-viewer-v1.4.0.zip`](https://github.com/jyzhu-lab/antigravity-office-viewer/releases/latest) (or clone this repository).
 2. Run the script for your OS:
    - **Windows**: Double-click [`install_windows.bat`](./install_windows.bat) (copies only runtime files into `%USERPROFILE%\.gemini\config\plugins\office-viewer` and runs `agy plugin validate --strict` if `agy` is in `PATH`).
    - **macOS / Linux**: Run [`install_mac_linux.sh`](./install_mac_linux.sh):
@@ -91,7 +91,7 @@ git clone https://github.com/jyzhu-lab/antigravity-office-viewer.git ~/.gemini/c
 
 ### Method 3: Manual Copy (User-Level or Workspace-Level)
 
-Download and extract [`office-viewer-v1.3.0.zip`](https://github.com/jyzhu-lab/antigravity-office-viewer/releases/latest), then copy the `office-viewer/` folder (containing `plugin.json`, `mcp_config.json`, `assets/`, `server/`, and `ui/`) into:
+Download and extract [`office-viewer-v1.4.0.zip`](https://github.com/jyzhu-lab/antigravity-office-viewer/releases/latest), then copy the `office-viewer/` folder (containing `plugin.json`, `mcp_config.json`, `assets/`, `server/`, and `ui/`) into:
 
 - **Windows (global)**: `%USERPROFILE%\.gemini\config\plugins\office-viewer\`
 - **macOS / Linux (global)**: `~/.gemini/config/plugins/office-viewer/`
@@ -200,7 +200,7 @@ You can set these either as OS environment variables or inside your installed `m
 ### MCP Tools & UI Resources Reference
 
 <details>
-<summary><strong>Click to expand all 13 MCP tools (3 file entrypoints + 10 app-only helpers) and 3 UI resources</strong></summary>
+<summary><strong>Click to expand all 14 MCP tools (3 file entrypoints + 11 app-only helpers) and 3 UI resources</strong></summary>
 
 #### File Entrypoint Tools (Model & File-Tree Visible)
 | Tool | UI Resource | Registered Extensions |
@@ -212,7 +212,8 @@ You can set these either as OS environment variables or inside your installed `m
 #### App-Only Helper Tools (`ui.visibility: ["app"]`)
 | Tool | Role |
 | :--- | :--- |
-| `ov_locate_file` | Finds matching Office files by filename or pasted path/folder (skips `~$*`, `node_modules`, `.git`, etc.; 2.5 s budget). |
+| `ov_locate_file` | Finds matching Office files with tiered scoping (active MCP workspace roots → pinned project directory → broad fallback) and optional `&gt;10 MiB` size filtering (skips `~$*`, `node_modules`, `.git`; 2.5 s budget). |
+| `ov_set_pinned_dir` | Saves or clears a preferred project directory so future large-file lookups search only that project first. |
 | `ov_read_file_chunk` | Reads local Office files in `512 KiB` chunks (`base64`) to bypass Antigravity's `10 MiB` single-resource cap. |
 | `ov_stage_temp_chunk` | Streams in-memory file chunks (`480 KiB`) into `<cache>/_tmp` for local COM conversion when no disk path is known. |
 | `ov_convert_metafiles` | Batch-converts `.wmf`/`.emf` vector metafiles (MathType/OLE equations) to 360 DPI transparent PNGs via Windows GDI+. |

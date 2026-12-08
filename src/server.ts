@@ -123,13 +123,109 @@ interface LocatedFile {
   path: string;
   name: string;
   dir: string;
+  shortDir: string;
   sizeBytes: number;
   mtimeMs: number;
   mtimeIso: string;
 }
 
-function locateFiles(filename: string, customPath?: string): { matches: LocatedFile[]; searchedRoots: string[] } {
-  const targetName = path.basename(filename.trim()).toLowerCase();
+interface LocateOptions {
+  filename: string;
+  customPath?: string;
+  scope?: "auto" | "all";
+  minSizeBytes?: number;
+}
+
+interface LocateResult {
+  matches: LocatedFile[];
+  hiddenSmallCount: number;
+  scopeUsed: "custom" | "workspace" | "pinned" | "all";
+  pinnedDir: string | null;
+  activeWorkspaceRoots: string[];
+  searchedRoots: string[];
+}
+
+function getPrefsPath(): string {
+  ensureCacheDirs();
+  return path.join(DEFAULT_CACHE_DIR, "_prefs.json");
+}
+
+function loadPinnedDir(): string | null {
+  try {
+    const p = getPrefsPath();
+    if (!fs.existsSync(p)) return null;
+    const raw = JSON.parse(fs.readFileSync(p, "utf8")) as { pinnedDir?: string };
+    if (raw.pinnedDir && typeof raw.pinnedDir === "string") {
+      const cleaned = cleanUserPath(raw.pinnedDir);
+      if (fs.existsSync(cleaned) && fs.statSync(cleaned).isDirectory()) {
+        return cleaned;
+      }
+    }
+  } catch {
+    // ignore corrupt prefs
+  }
+  return null;
+}
+
+function savePinnedDir(rawDir: string | null): string | null {
+  const p = getPrefsPath();
+  if (!rawDir || !rawDir.trim()) {
+    try {
+      fs.writeFileSync(p, JSON.stringify({ pinnedDir: null }, null, 2), "utf8");
+    } catch {
+      // ignore
+    }
+    return null;
+  }
+  const cleaned = cleanUserPath(rawDir);
+  if (!fs.existsSync(cleaned)) {
+    throw new Error(`Directory does not exist: ${cleaned}`);
+  }
+  const st = fs.statSync(cleaned);
+  const resolved = st.isFile() ? path.dirname(cleaned) : cleaned;
+  fs.writeFileSync(p, JSON.stringify({ pinnedDir: resolved }, null, 2), "utf8");
+  return resolved;
+}
+
+function makeShortDir(dirPath: string): string {
+  const parts = dirPath.split(/[\\/]+/).filter(Boolean);
+  if (parts.length <= 3) return dirPath;
+  return `…${path.sep}${parts.slice(-3).join(path.sep)}`;
+}
+
+async function getActiveWorkspaceRoots(): Promise<string[]> {
+  try {
+    const caps = server.getClientCapabilities();
+    if (!caps?.roots) return [];
+    const res = await Promise.race([
+      server.listRoots(),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 600)),
+    ]);
+    if (!res || !Array.isArray(res.roots)) return [];
+    const dirs: string[] = [];
+    for (const r of res.roots) {
+      if (!r?.uri || !r.uri.startsWith("file://")) continue;
+      try {
+        const local = fileURLToPath(r.uri);
+        if (fs.existsSync(local) && fs.statSync(local).isDirectory()) {
+          dirs.push(path.resolve(local));
+        }
+      } catch {
+        // ignore invalid URI
+      }
+    }
+    return dirs;
+  } catch {
+    return [];
+  }
+}
+
+function scanRootsForFilename(
+  roots: { dir: string; maxDepth: number }[],
+  targetName: string,
+  maxMatches = 40,
+  budgetMs = 2500
+): { matches: LocatedFile[]; searchedRoots: string[] } {
   const matches: LocatedFile[] = [];
   const seen = new Set<string>();
   const searchedRoots: string[] = [];
@@ -145,10 +241,12 @@ function locateFiles(filename: string, customPath?: string): { matches: LocatedF
       const ext = path.extname(fullPath).toLowerCase();
       if (!ALLOWED_OFFICE_EXTS.has(ext)) return;
       seen.add(key);
+      const dir = path.dirname(fullPath);
       matches.push({
         path: fullPath,
         name: base,
-        dir: path.dirname(fullPath),
+        dir,
+        shortDir: makeShortDir(dir),
         sizeBytes: st.size,
         mtimeMs: st.mtimeMs,
         mtimeIso: new Date(st.mtimeMs).toISOString(),
@@ -158,54 +256,13 @@ function locateFiles(filename: string, customPath?: string): { matches: LocatedF
     }
   };
 
-  const roots: { dir: string; maxDepth: number }[] = [];
-  if (customPath && customPath.trim()) {
-    const cleaned = cleanUserPath(customPath);
-    if (fs.existsSync(cleaned)) {
-      const st = fs.statSync(cleaned);
-      if (st.isFile()) {
-        pushIfValid(cleaned);
-        return { matches, searchedRoots: [cleaned] };
-      }
-      if (st.isDirectory()) {
-        roots.push({ dir: cleaned, maxDepth: 6 });
-      }
-    }
-  } else {
-    const home = os.homedir();
-    const candidates: { dir: string; maxDepth: number }[] = [];
-    const envRoots = process.env.OFFICE_VIEWER_SEARCH_ROOTS;
-    if (envRoots && envRoots.trim()) {
-      for (const rawRoot of envRoots.split(path.delimiter)) {
-        const cleaned = cleanUserPath(rawRoot);
-        if (cleaned) candidates.push({ dir: cleaned, maxDepth: 6 });
-      }
-    }
-    candidates.push(
-      { dir: path.join(home, "Desktop"), maxDepth: 3 },
-      { dir: path.join(home, "Documents"), maxDepth: 3 },
-      { dir: path.join(home, "Downloads"), maxDepth: 2 },
-      { dir: path.join(home, "OneDrive"), maxDepth: 3 }
-    );
-    const seenRoots = new Set<string>();
-    for (const c of candidates) {
-      const resolved = path.resolve(c.dir);
-      const key = resolved.toLowerCase();
-      if (seenRoots.has(key)) continue;
-      if (fs.existsSync(resolved)) {
-        seenRoots.add(key);
-        roots.push({ dir: resolved, maxDepth: c.maxDepth });
-      }
-    }
-  }
-
-  const deadline = Date.now() + 2500;
+  const deadline = Date.now() + budgetMs;
   for (const root of roots) {
-    if (Date.now() > deadline || matches.length >= 15) break;
+    if (Date.now() > deadline || matches.length >= maxMatches) break;
     searchedRoots.push(root.dir);
 
     const queue: { dir: string; depth: number }[] = [{ dir: root.dir, depth: 0 }];
-    while (queue.length > 0 && Date.now() <= deadline && matches.length < 15) {
+    while (queue.length > 0 && Date.now() <= deadline && matches.length < maxMatches) {
       const cur = queue.shift()!;
       let entries: fs.Dirent[];
       try {
@@ -214,7 +271,7 @@ function locateFiles(filename: string, customPath?: string): { matches: LocatedF
         continue;
       }
       for (const entry of entries) {
-        if (Date.now() > deadline || matches.length >= 15) break;
+        if (Date.now() > deadline || matches.length >= maxMatches) break;
         const lower = entry.name.toLowerCase();
         if (entry.isFile()) {
           if (entry.name.startsWith("~$")) continue;
@@ -230,7 +287,155 @@ function locateFiles(filename: string, customPath?: string): { matches: LocatedF
   }
 
   matches.sort((a, b) => b.mtimeMs - a.mtimeMs);
-  return { matches: matches.slice(0, 12), searchedRoots };
+  return { matches, searchedRoots };
+}
+
+function getBroadSearchRoots(): { dir: string; maxDepth: number }[] {
+  const home = os.homedir();
+  const candidates: { dir: string; maxDepth: number }[] = [];
+  const envRoots = process.env.OFFICE_VIEWER_SEARCH_ROOTS;
+  if (envRoots && envRoots.trim()) {
+    for (const rawRoot of envRoots.split(path.delimiter)) {
+      const cleaned = cleanUserPath(rawRoot);
+      if (cleaned) candidates.push({ dir: cleaned, maxDepth: 6 });
+    }
+  }
+  candidates.push(
+    { dir: path.join(home, "Desktop"), maxDepth: 3 },
+    { dir: path.join(home, "Documents"), maxDepth: 3 },
+    { dir: path.join(home, "Downloads"), maxDepth: 2 },
+    { dir: path.join(home, "OneDrive"), maxDepth: 3 }
+  );
+  const roots: { dir: string; maxDepth: number }[] = [];
+  const seenRoots = new Set<string>();
+  for (const c of candidates) {
+    const resolved = path.resolve(c.dir);
+    const key = resolved.toLowerCase();
+    if (seenRoots.has(key)) continue;
+    if (fs.existsSync(resolved)) {
+      seenRoots.add(key);
+      roots.push({ dir: resolved, maxDepth: c.maxDepth });
+    }
+  }
+  return roots;
+}
+
+function applySizeFilter(
+  rawMatches: LocatedFile[],
+  minSizeBytes?: number
+): { matches: LocatedFile[]; hiddenSmallCount: number } {
+  if (!minSizeBytes || minSizeBytes <= 0) {
+    return { matches: rawMatches.slice(0, 24), hiddenSmallCount: 0 };
+  }
+  const large = rawMatches.filter((m) => m.sizeBytes >= minSizeBytes);
+  const smallCount = rawMatches.length - large.length;
+  if (large.length > 0) {
+    return { matches: large.slice(0, 24), hiddenSmallCount: smallCount };
+  }
+  // If no file meets minSizeBytes, return all rather than hiding everything
+  return { matches: rawMatches.slice(0, 24), hiddenSmallCount: 0 };
+}
+
+async function locateFilesAsync(opts: LocateOptions): Promise<LocateResult> {
+  const targetName = path.basename((opts.filename || "").trim()).toLowerCase();
+  const pinnedDir = loadPinnedDir();
+  const activeWorkspaceRoots = await getActiveWorkspaceRoots();
+
+  // Case 1: explicit customPath provided by user
+  if (opts.customPath && opts.customPath.trim()) {
+    const cleaned = cleanUserPath(opts.customPath);
+    if (fs.existsSync(cleaned)) {
+      const st = fs.statSync(cleaned);
+      if (st.isFile()) {
+        const ext = path.extname(cleaned).toLowerCase();
+        const matches: LocatedFile[] = [];
+        if (ALLOWED_OFFICE_EXTS.has(ext) && !path.basename(cleaned).startsWith("~$")) {
+          const dir = path.dirname(cleaned);
+          matches.push({
+            path: cleaned,
+            name: path.basename(cleaned),
+            dir,
+            shortDir: makeShortDir(dir),
+            sizeBytes: st.size,
+            mtimeMs: st.mtimeMs,
+            mtimeIso: new Date(st.mtimeMs).toISOString(),
+          });
+        }
+        return {
+          matches,
+          hiddenSmallCount: 0,
+          scopeUsed: "custom",
+          pinnedDir,
+          activeWorkspaceRoots,
+          searchedRoots: [cleaned],
+        };
+      }
+      if (st.isDirectory()) {
+        const scan = scanRootsForFilename([{ dir: cleaned, maxDepth: 6 }], targetName);
+        const filtered = applySizeFilter(scan.matches, opts.minSizeBytes);
+        return {
+          ...filtered,
+          scopeUsed: "custom",
+          pinnedDir,
+          activeWorkspaceRoots,
+          searchedRoots: scan.searchedRoots,
+        };
+      }
+    }
+    return {
+      matches: [],
+      hiddenSmallCount: 0,
+      scopeUsed: "custom",
+      pinnedDir,
+      activeWorkspaceRoots,
+      searchedRoots: [cleaned],
+    };
+  }
+
+  // Case 2: Tier 1 — Active MCP workspace roots (when host supports roots/list)
+  if (opts.scope !== "all" && activeWorkspaceRoots.length > 0) {
+    const scan = scanRootsForFilename(
+      activeWorkspaceRoots.map((dir) => ({ dir, maxDepth: 6 })),
+      targetName
+    );
+    const filtered = applySizeFilter(scan.matches, opts.minSizeBytes);
+    if (filtered.matches.length > 0) {
+      return {
+        ...filtered,
+        scopeUsed: "workspace",
+        pinnedDir,
+        activeWorkspaceRoots,
+        searchedRoots: scan.searchedRoots,
+      };
+    }
+  }
+
+  // Case 3: Tier 2 — User's pinned project directory
+  if (opts.scope !== "all" && pinnedDir) {
+    const scan = scanRootsForFilename([{ dir: pinnedDir, maxDepth: 6 }], targetName);
+    const filtered = applySizeFilter(scan.matches, opts.minSizeBytes);
+    if (filtered.matches.length > 0) {
+      return {
+        ...filtered,
+        scopeUsed: "pinned",
+        pinnedDir,
+        activeWorkspaceRoots,
+        searchedRoots: scan.searchedRoots,
+      };
+    }
+  }
+
+  // Case 4: Tier 3 — Broad fallback search
+  const broadRoots = getBroadSearchRoots();
+  const scan = scanRootsForFilename(broadRoots, targetName);
+  const filtered = applySizeFilter(scan.matches, opts.minSizeBytes);
+  return {
+    ...filtered,
+    scopeUsed: "all",
+    pinnedDir,
+    activeWorkspaceRoots,
+    searchedRoots: scan.searchedRoots,
+  };
 }
 
 function pruneOldCache() {
@@ -943,14 +1148,28 @@ const TOOLS = [
   {
     name: "ov_locate_file",
     title: "Locate local Office file",
-    description: "App-only helper to locate matching local Office files by filename or path.",
+    description: "App-only helper to locate matching local Office files with workspace/pinned-folder scoping and size filtering.",
     inputSchema: {
       type: "object",
       properties: {
         filename: { type: "string" },
         customPath: { type: "string" },
+        scope: { type: "string", enum: ["auto", "all"] },
+        minSizeBytes: { type: "number" },
       },
       required: ["filename"],
+    },
+    _meta: APP_ONLY_META,
+  },
+  {
+    name: "ov_set_pinned_dir",
+    title: "Pin or clear preferred project directory",
+    description: "App-only helper to pin a local project folder so large-file lookups search only that project first.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dir: { type: ["string", "null"] },
+      },
     },
     _meta: APP_ONLY_META,
   },
@@ -1101,7 +1320,7 @@ const TOOLS = [
 const server = new Server(
   {
     name: "office-viewer",
-    version: "1.3.0",
+    version: "1.4.0",
   },
   {
     capabilities: {
@@ -1142,10 +1361,24 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     if (name === "ov_locate_file") {
       const filename = typeof args.filename === "string" ? args.filename : "";
       const customPath = typeof args.customPath === "string" ? args.customPath : undefined;
-      const result = locateFiles(filename, customPath);
+      const scope = args.scope === "all" ? "all" : "auto";
+      const minSizeBytes =
+        typeof args.minSizeBytes === "number" && Number.isFinite(args.minSizeBytes)
+          ? args.minSizeBytes
+          : undefined;
+      const result = await locateFilesAsync({ filename, customPath, scope, minSizeBytes });
       return {
-        content: [{ type: "text", text: `Found ${result.matches.length} matching file(s).` }],
+        content: [{ type: "text", text: `Found ${result.matches.length} matching file(s) (scope=${result.scopeUsed}).` }],
         structuredContent: result,
+      };
+    }
+
+    if (name === "ov_set_pinned_dir") {
+      const rawDir = typeof args.dir === "string" ? args.dir : null;
+      const pinnedDir = savePinnedDir(rawDir);
+      return {
+        content: [{ type: "text", text: pinnedDir ? `Pinned directory: ${pinnedDir}` : "Cleared pinned directory." }],
+        structuredContent: { pinnedDir },
       };
     }
 

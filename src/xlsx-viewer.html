@@ -187,6 +187,36 @@
     .btn-ghost { border: 1px solid transparent; background: transparent; color: var(--text-secondary); }
     .btn-ghost:hover { background: var(--bg-tertiary); color: var(--text-primary); }
 
+    .lf-hint {
+      margin-top: 8px; padding: 6px 9px; border-radius: 6px; background: var(--bg-secondary);
+      border: 1px solid var(--border); font-size: 11.5px; color: var(--text-secondary); line-height: 1.5;
+    }
+    .lf-header-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .lf-scope-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+    .lf-scope-tag {
+      padding: 1px 7px; border-radius: 999px; background: var(--accent-soft);
+      color: var(--accent); font-size: 11px; font-weight: 600;
+    }
+    .lf-mini-btn {
+      appearance: none; border: 1px solid var(--border); background: var(--bg-primary);
+      color: var(--text-secondary); border-radius: 999px; padding: 1px 8px;
+      font-size: 11px; font-family: inherit; cursor: pointer;
+    }
+    .lf-mini-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+    .lf-filter-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .lf-filter-row input {
+      flex: 1; height: 28px; padding: 3px 9px; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg-secondary); color: var(--text-primary); font-size: 12px; font-family: inherit; outline: none;
+    }
+    .lf-filter-row input:focus { border-color: var(--accent); background: var(--bg-primary); }
+    .lf-matches { max-height: 290px; }
+    .lf-match-card { flex-direction: column; align-items: stretch; gap: 5px; padding: 10px 11px; border-radius: 8px; }
+    .lf-match-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .lf-size.large { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    .lf-time { font-size: 11px; color: var(--text-secondary); margin-left: auto; font-variant-numeric: tabular-nums; }
+    .lf-match-tail { font-size: 12px; font-weight: 600; color: var(--text-primary); word-break: break-all; line-height: 1.4; }
+    .lf-match-fullpath { font-size: 11px; color: var(--text-secondary); word-break: break-all; white-space: normal; line-height: 1.4; }
+    .lf-pin-btn { margin-left: auto; font-size: 11.5px; }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -226,7 +256,7 @@
 
     <div class="statusbar">
       <span id="status-left">就绪</span>
-      <span id="status-right">离线只读预览 · Office Viewer v1.3</span>
+      <span id="status-right">离线只读预览 · Office Viewer v1.4</span>
     </div>
   </div>
   <!-- INLINE_SCRIPT -->

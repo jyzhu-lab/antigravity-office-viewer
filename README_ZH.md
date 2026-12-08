@@ -9,7 +9,7 @@
 <p><sub>100% 本地离线 &bull; 360 DPI MathType / WMF / EMF 公式直显 &bull; 突破 10 MiB 大文件限制 &bull; Word / Excel / PowerPoint &bull; 零 Node.js 配置</sub></p>
 
 <p>
-  <a href="https://github.com/jyzhu-lab/antigravity-office-viewer/releases/latest"><img src="https://img.shields.io/badge/version-v1.3.0-2563eb?style=flat-square" alt="Version v1.3.0" /></a>
+  <a href="https://github.com/jyzhu-lab/antigravity-office-viewer/releases/latest"><img src="https://img.shields.io/badge/version-v1.4.0-2563eb?style=flat-square" alt="Version v1.4.0" /></a>
   <img src="https://img.shields.io/badge/Antigravity_App-v2.34.0+-4285F4?style=flat-square" alt="Antigravity App v2.34.0+" />
   <img src="https://img.shields.io/badge/支持格式-Word_%7C_Excel_%7C_PowerPoint-15803d?style=flat-square" alt="Word | Excel | PowerPoint" />
   <img src="https://img.shields.io/badge/运行环境-内置_Node.js_%C2%B7_开箱即用-0f766e?style=flat-square" alt="内置 Node.js · 开箱即用" />
@@ -43,7 +43,7 @@
 | **360 DPI MathType / WMF / EMF 公式直显** | 自动扫描 `.docx` 压缩包内嵌的 Windows WMF/EMF 矢量预览与 `<w:object>` OLE 公式对象（如 MathType 6/7），通过 Windows 内置 GDI+ 批量超采样渲染为 360 DPI 透明高清 PNG（常规文档约 `0.3–0.5 秒`，**无需启动 Microsoft Word**），并在内存中无损升级为标准 `<w:drawing><wp:inline>` 内嵌直显。 |
 | **Microsoft Excel**<br/>`.xlsx` &bull; `.xlsm` &bull; `.xls` | 纯 JS 离线 SheetJS 引擎，支持多工作表标签切换、冻结列标与行号、合并单元格（`rowspan`/`colspan`）、可点击公式栏（同时显示 `=公式` 与格式化结果）、`Ctrl+F` 实时高亮与**「仅看匹配行」**筛选（自动保留表头行）、大表自动分页（`500 行/页`，最多显示 `120` 列）及一键复制 TSV。 |
 | **Microsoft PowerPoint**<br/>`.pptx` &bull; `.ppt` | 调用本机 PowerPoint / WPS 演示 COM 接口 100% 原版画质导出 `1440 px` 高清幻灯片，并结合哈希本地缓存实现二次秒开（智能检测已有进程，绝不关闭你正在编辑的 PPT 窗口）；配备懒加载左侧缩略图栏、全页网格总览、键盘翻页、适屏与 `50%–250%` 缩放、底部**演讲者备注 + 本页/表格提取文本**抽屉、全套幻灯片搜索及一键高保真 PDF 预览。 |
-| **&gt;10 MiB 大文件突破模式** | 当文件超出 Antigravity 默认 `10 MiB` 的 `antigravity-file://` 资源通道上限时自动激活：提供（1）本机同名文件自动定位、（2）手动粘贴文件路径或文件夹（自动去除首尾双引号与 `file:///` 前缀）、（3）本地拖拽 / 文件选择器（无 `10 MiB` 上限）；底层采用 `512 KiB` 分片 MCP 通道直读并实时展示进度条。 |
+| **&gt;10 MiB 大文件突破模式** | 当文件超出 Antigravity 默认 `10 MiB` 的 `antigravity-file://` 资源通道上限时自动激活：提供（1）工作区与锁定目录优先的同名大文件定位（自动优先筛 `>10 MiB`、完整展开路径不截断、突出末端目录与修改时间、支持路径关键词实时筛选及一键「锁定此目录」）、（2）手动粘贴文件路径或文件夹（自动去除首尾双引号与 `file:///` 前缀）、（3）本地拖拽 / 文件选择器（无 `10 MiB` 上限）；底层采用 `512 KiB` 分片 MCP 通道直读并实时展示进度条。 |
 | **一键高保真 PDF 预览** | 针对复杂排版或超大 Word（`.docx`/`.doc`）与 PowerPoint（`.pptx`/`.ppt`）文件，一键调用本机 Microsoft Office / WPS 静默导出缓存 PDF，并自动通过 Antigravity 原生侧栏 PDF 视图打开（如工作区外路径受限，提供「原目录生成同名 PDF」与「系统阅读器打开」一键回退）。 |
 
 ### 核心工程细节
@@ -81,7 +81,7 @@ git clone https://github.com/jyzhu-lab/antigravity-office-viewer.git ~/.gemini/c
 
 ### 方式 2：一键安装脚本（Windows / macOS / Linux）
 
-1. 下载并完整解压 [`office-viewer-v1.3.0.zip`](https://github.com/jyzhu-lab/antigravity-office-viewer/releases/latest)（或克隆本仓库）。
+1. 下载并完整解压 [`office-viewer-v1.4.0.zip`](https://github.com/jyzhu-lab/antigravity-office-viewer/releases/latest)（或克隆本仓库）。
 2. 运行对应系统的一键脚本：
    - **Windows**：双击运行 [`install_windows.bat`](./install_windows.bat)（仅复制插件运行必需文件到 `%USERPROFILE%\.gemini\config\plugins\office-viewer`，若检测到 `agy` 将自动执行严格校验）。
    - **macOS / Linux**：运行 [`install_mac_linux.sh`](./install_mac_linux.sh)：
@@ -91,7 +91,7 @@ git clone https://github.com/jyzhu-lab/antigravity-office-viewer.git ~/.gemini/c
 
 ### 方式 3：便携压缩包手动复制（全局或工作区级）
 
-下载并解压 [`office-viewer-v1.3.0.zip`](https://github.com/jyzhu-lab/antigravity-office-viewer/releases/latest)，将 `office-viewer/` 文件夹（包含 `plugin.json`、`mcp_config.json`、`assets/`、`server/`、`ui/`）复制到以下任意位置：
+下载并解压 [`office-viewer-v1.4.0.zip`](https://github.com/jyzhu-lab/antigravity-office-viewer/releases/latest)，将 `office-viewer/` 文件夹（包含 `plugin.json`、`mcp_config.json`、`assets/`、`server/`、`ui/`）复制到以下任意位置：
 
 - **Windows（全局生效）**：`%USERPROFILE%\.gemini\config\plugins\office-viewer\`
 - **macOS / Linux（全局生效）**：`~/.gemini/config/plugins/office-viewer/`
@@ -200,7 +200,7 @@ flowchart LR
 ### MCP 工具与 UI 资源清单
 
 <details>
-<summary><strong>点击展开全部 13 个 MCP 工具（3 个文件入口 + 10 个应用内辅助工具）与 3 个 UI 资源</strong></summary>
+<summary><strong>点击展开全部 14 个 MCP 工具（3 个文件入口 + 11 个应用内辅助工具）与 3 个 UI 资源</strong></summary>
 
 #### 文件预览入口工具（模型与文件树可见）
 | 工具名称 | 绑定 UI 资源 | 注册文件后缀 |
@@ -212,7 +212,8 @@ flowchart LR
 #### 应用内专用辅助工具（`ui.visibility: ["app"]`）
 | 工具名称 | 功能说明 |
 | :--- | :--- |
-| `ov_locate_file` | 按文件名或手动粘贴路径定位本地 Office 文件（自动跳过 `~$*`、`node_modules`、`.git` 等；限时 2.5 秒）。 |
+| `ov_locate_file` | 分级定位本地 Office 文件（活跃工作区 → 锁定项目目录 → 常用目录），支持 `>10 MiB` 自动筛选与末端路径摘要（跳过 `~$*`、`node_modules`、`.git`；限时 2.5 秒）。 |
+| `ov_set_pinned_dir` | 锁定或清除当前优先项目目录，使后续同名大文件定位仅优先搜索该项目。 |
 | `ov_read_file_chunk` | 以 `512 KiB` 分片（`base64`）读取本地大文件，突破 Antigravity 默认 `10 MiB` 单资源上限。 |
 | `ov_stage_temp_chunk` | 将浏览器内存中的文件按 `480 KiB` 分片暂存至 `<cache>/_tmp`，供无磁盘路径时的本地 COM 引擎使用。 |
 | `ov_convert_metafiles` | 调用 Windows GDI+ 批量将 `.docx` 内的 `.wmf`/`.emf` 矢量图（MathType/OLE 公式）渲染为 360 DPI 透明 PNG。 |

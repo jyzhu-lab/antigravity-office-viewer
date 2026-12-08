@@ -4,19 +4,11 @@ import {
   applyHostStyleVariables,
 } from "@modelcontextprotocol/ext-apps";
 import { z } from "zod/v4";
+import { renderLargeFilePicker, type LocatedFile } from "./large-file-picker";
 
 interface FilePayload {
   name?: string;
   resourceUri?: string;
-}
-
-interface LocatedFile {
-  path: string;
-  name: string;
-  dir: string;
-  sizeBytes: number;
-  mtimeMs: number;
-  mtimeIso: string;
 }
 
 interface SlideMeta {
@@ -541,7 +533,7 @@ async function renderDeckFromServer(params: { filePath?: string; stagedToken?: s
     currentFileName = res.fileName || params.fileName;
     el.fileName.textContent = currentFileName;
     el.badgePpt.textContent = getFileExt(currentFileName).replace(".", "").toUpperCase();
-    el.statusRight.textContent = `${res.cached ? "命中本地缓存" : res.engine} · Office Viewer v1.3`;
+    el.statusRight.textContent = `${res.cached ? "命中本地缓存" : res.engine} · Office Viewer v1.4`;
 
     hideOverlay();
     buildSlideLists();
@@ -639,7 +631,7 @@ async function triggerPptPdfPreview(explicitPath?: string, saveBesideOriginal = 
       );
       if (overlayWasVisible && !manifest) void showLargeFilePanel();
     }
-    el.statusRight.textContent = "离线只读预览 · Office Viewer v1.3";
+    el.statusRight.textContent = "离线只读预览 · Office Viewer v1.4";
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     showNotice(`PowerPoint 导出 PDF 失败：${msg}`, [], "warn");
@@ -670,114 +662,54 @@ async function loadBrowserFile(file: File) {
   }
 }
 
-async function showLargeFilePanel(reasonText?: string, customSearchPath?: string) {
-  el.stateOverlay.classList.remove("hidden");
-  el.stateOverlay.innerHTML = `
-    <div class="state-card large-card">
-      <div class="state-badge">PowerPoint 预览（支持 .pptx / .ppt 及 > 10 MiB 大文件）</div>
-      <div class="state-title">${escapeHtml(currentFileName || "PowerPoint 演示文稿")}</div>
-      <div class="state-detail">${escapeHtml(reasonText || "通过本机 PowerPoint 引擎 100% 原版画质逐页渲染，支持缩略图、备注、全文搜索与 PDF 导出。")}</div>
-
-      <div class="lf-section">
-        <div class="lf-label">1. 本机自动定位结果</div>
-        <div id="lf-matches" class="lf-matches"><div class="lf-muted">正在工作区及常用目录搜索同名演示文稿…</div></div>
-      </div>
-
-      <div class="lf-section">
-        <div class="lf-label">2. 手动粘贴文件路径或所在文件夹</div>
-        <div class="lf-path-row">
-          <input id="lf-path-input" type="text" placeholder="例如 /path/to/Slides.pptx 或 D:\\Docs\\Slides.pptx（自动去除首尾双引号）" value="${escapeHtml(customSearchPath || "")}" />
-          <button id="lf-path-go" class="btn-secondary">定位</button>
-        </div>
-      </div>
-
-      <div class="lf-section">
-        <div class="lf-label">3. 或直接拖入 / 选择本地 .pptx / .ppt（无 10 MiB 上限）</div>
-        <label id="lf-dropzone" class="lf-dropzone">
-          <input id="lf-file-input" type="file" accept=".pptx,.ppt" style="display:none" />
-          <span>点击选择本地 .pptx / .ppt，或直接拖拽到此处</span>
-        </label>
-      </div>
-    </div>
-  `;
-
-  const pathInput = document.getElementById("lf-path-input") as HTMLInputElement;
-  const pathGo = document.getElementById("lf-path-go") as HTMLButtonElement;
-  const dropzone = document.getElementById("lf-dropzone") as HTMLLabelElement;
-  const fileInput = document.getElementById("lf-file-input") as HTMLInputElement;
-
-  const triggerLocate = async (customPath?: string) => {
-    const host = document.getElementById("lf-matches");
-    if (!host) return;
-    host.innerHTML = `<div class="lf-muted">正在搜索…</div>`;
-    try {
-      const res = await callToolJson<{ matches: LocatedFile[] }>("ov_locate_file", {
-        filename: currentFileName || "",
-        customPath: customPath || undefined,
-      });
-      const pptMatches = res.matches.filter((m) => /\.(pptx|ppt)$/i.test(m.name));
-      if (!pptMatches.length) {
-        host.innerHTML = `<div class="lf-muted">未在默认目录找到同名 PPT，请在下方粘贴完整路径或直接拖入文件。</div>`;
-        return;
-      }
-      host.innerHTML = "";
-      for (const m of pptMatches) {
-        const row = document.createElement("div");
-        row.className = "lf-match-item";
-        row.innerHTML = `
-          <div class="lf-match-info">
-            <div class="lf-match-name">${escapeHtml(m.name)} <span class="lf-size">${escapeHtml(formatBytes(m.sizeBytes))}</span></div>
-            <div class="lf-match-path" title="${escapeHtml(m.path)}">${escapeHtml(m.dir)} · ${escapeHtml(formatTime(m.mtimeIso))}</div>
-          </div>
-          <div class="lf-match-btns">
-            <button class="btn-primary act-slides">高清逐页预览</button>
-            <button class="btn-secondary act-pdf">高保真 PDF</button>
-            <button class="btn-ghost act-ext">本机打开</button>
-          </div>
-        `;
-        row.querySelector(".act-slides")?.addEventListener("click", () => {
+async function showLargeFilePanel(
+  reasonText?: string,
+  customSearchPath?: string,
+  preferLargeOnly = false
+) {
+  renderLargeFilePicker({
+    overlayEl: el.stateOverlay,
+    badgeText: "PowerPoint 预览（支持 .pptx / .ppt 及 > 10 MiB 大文件）",
+    defaultTitle: "PowerPoint 演示文稿",
+    fileName: currentFileName,
+    reasonText:
+      reasonText ||
+      "通过本机 PowerPoint 引擎 100% 原版画质逐页渲染，支持缩略图、备注、全文搜索与 PDF 导出。",
+    customSearchPath,
+    preferLargeOnly,
+    extRegex: /\.(pptx|ppt)$/i,
+    acceptAttr: ".pptx,.ppt",
+    dropLabel: "点击选择本地 .pptx / .ppt，或直接拖拽到此处",
+    pathPlaceholder: "例如 /path/to/Slides.pptx 或 D:\\Docs\\Project（自动去除首尾双引号）",
+    callTool: (n, a) => callToolJson(n, a),
+    actions: [
+      {
+        label: "高清逐页预览",
+        variant: "primary",
+        onClick: (m) => {
           currentLocalPath = m.path;
           currentFileName = m.name;
           el.fileMeta.textContent = formatBytes(m.sizeBytes);
           void renderDeckFromServer({ filePath: m.path, fileName: m.name });
-        });
-        row.querySelector(".act-pdf")?.addEventListener("click", () => {
+        },
+      },
+      {
+        label: "高保真 PDF",
+        variant: "secondary",
+        onClick: (m) => {
           currentLocalPath = m.path;
           currentFileName = m.name;
           void triggerPptPdfPreview(m.path, false);
-        });
-        row.querySelector(".act-ext")?.addEventListener("click", () => {
-          void callToolJson("ov_open_external", { filePath: m.path });
-        });
-        host.appendChild(row);
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      host.innerHTML = `<div class="lf-muted">自动搜索未就绪（${escapeHtml(msg)}），可直接使用下方本地拖入。</div>`;
-    }
-  };
-
-  pathGo.addEventListener("click", () => void triggerLocate(pathInput.value.trim()));
-  pathInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") void triggerLocate(pathInput.value.trim());
+        },
+      },
+      {
+        label: "本机打开",
+        variant: "ghost",
+        onClick: (m) => void callToolJson("ov_open_external", { filePath: m.path }),
+      },
+    ],
+    onBrowserFile: (f) => void loadBrowserFile(f),
   });
-  fileInput.addEventListener("change", () => {
-    const f = fileInput.files?.[0];
-    if (f) void loadBrowserFile(f);
-  });
-  dropzone.addEventListener("dragover", (e) => {
-    e.preventDefault();
-    dropzone.classList.add("drag-over");
-  });
-  dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag-over"));
-  dropzone.addEventListener("drop", (e) => {
-    e.preventDefault();
-    dropzone.classList.remove("drag-over");
-    const f = e.dataTransfer?.files?.[0];
-    if (f) void loadBrowserFile(f);
-  });
-
-  void triggerLocate(customSearchPath);
 }
 
 async function loadFile(file: FilePayload | null | undefined) {
@@ -838,12 +770,14 @@ async function loadFile(file: FilePayload | null | undefined) {
   } catch (err) {
     loadedUri = null;
     const msg = err instanceof Error ? err.message : String(err);
-    const isTooLarge = /10\s*m|size|limit|large|exceed|too big/i.test(msg);
+    const isTooLarge = /10\s*m|size|limit|large|exceed|too big|failed to read antigravity-file/i.test(msg);
     el.fileMeta.textContent = isTooLarge ? "> 10 MiB" : "大文件通道";
     void showLargeFilePanel(
       isTooLarge
-        ? `该演示文稿超过 Antigravity 默认 10 MiB 通道上限（${msg}）。可从下方一键使用本机 PowerPoint 高清逐页预览或导出 PDF：`
-        : `默认通道未能直接读取（${msg}）。可通过下方直接定位并高清预览：`
+        ? `该演示文稿疑似超过 Antigravity 默认 10 MiB 通道上限（${msg}），已自动优先筛选 > 10 MiB 的同名文件：`
+        : `默认通道未能直接读取（${msg}）。可通过下方直接定位并高清预览：`,
+      undefined,
+      isTooLarge
     );
   }
 }
@@ -1015,7 +949,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 const app = new App(
-  { name: "OfficePowerPointViewer", version: "1.3.0" },
+  { name: "OfficePowerPointViewer", version: "1.4.0" },
   {},
   { autoResize: false }
 );

@@ -35,7 +35,7 @@ else
   cp -R "${SRC}/assets" "${DEST}/assets"
   cp -R "${SRC}/server" "${DEST}/server"
   cp -R "${SRC}/ui" "${DEST}/ui"
-  echo "Installed Office Viewer v1.3.0 to: ${DEST}"
+  echo "Installed Office Viewer v1.4.0 to: ${DEST}"
 fi
 
 if command -v agy >/dev/null 2>&1; then

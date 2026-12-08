@@ -387,32 +387,65 @@
       border-radius: 3px;
     }
 
+    .lf-hint {
+      margin-top: 8px;
+      padding: 6px 9px;
+      border-radius: 6px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
     .lf-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .lf-header-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .lf-scope-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+    .lf-scope-tag {
+      padding: 1px 7px; border-radius: 999px; background: var(--accent-soft);
+      color: var(--accent); font-size: 11px; font-weight: 600;
+    }
+    .lf-mini-btn {
+      appearance: none; border: 1px solid var(--border); background: var(--bg-primary);
+      color: var(--text-secondary); border-radius: 999px; padding: 1px 8px;
+      font-size: 11px; font-family: inherit; cursor: pointer;
+    }
+    .lf-mini-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+    .lf-filter-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .lf-filter-row input {
+      flex: 1; height: 28px; padding: 3px 9px; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg-secondary); color: var(--text-primary); font-size: 12px; font-family: inherit; outline: none;
+    }
+    .lf-filter-row input:focus { border-color: var(--accent); background: var(--bg-primary); }
     .lf-label { font-weight: 600; font-size: 12px; margin-bottom: 8px; color: var(--text-primary); }
     .lf-muted { font-size: 12px; color: var(--text-secondary); }
-    .lf-matches { display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; }
+    .lf-matches { display: flex; flex-direction: column; gap: 8px; max-height: 290px; overflow-y: auto; }
     .lf-match-item {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 9px 10px;
+      flex-direction: column;
+      gap: 5px;
+      padding: 10px 11px;
       border: 1px solid var(--border);
-      border-radius: 7px;
+      border-radius: 8px;
       background: var(--bg-secondary);
     }
-    .lf-match-info { min-width: 0; flex: 1; }
-    .lf-match-name { font-weight: 600; font-size: 12.5px; word-break: break-all; }
+    .lf-match-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .lf-match-name { font-weight: 600; font-size: 13px; word-break: break-all; }
     .lf-size {
-      display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 4px;
-      background: var(--bg-tertiary); font-size: 11px; font-weight: 500; color: var(--text-secondary);
+      display: inline-block; padding: 0 6px; border-radius: 4px;
+      background: var(--bg-tertiary); font-size: 11px; font-weight: 600; color: var(--text-secondary);
     }
-    .lf-match-path {
-      font-size: 11px; color: var(--text-secondary); margin-top: 2px;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    .lf-size.large { background: var(--accent-soft); color: var(--accent); }
+    .lf-time { font-size: 11px; color: var(--text-secondary); margin-left: auto; font-variant-numeric: tabular-nums; }
+    .lf-match-tail {
+      font-size: 12px; font-weight: 600; color: var(--text-primary);
+      word-break: break-all; line-height: 1.4;
     }
-    .lf-match-btns, .card-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .lf-match-fullpath {
+      font-size: 11px; color: var(--text-secondary);
+      word-break: break-all; white-space: normal; line-height: 1.4;
+    }
+    .lf-match-btns, .card-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 3px; }
+    .lf-pin-btn { margin-left: auto; font-size: 11.5px; }
 
     .lf-path-row { display: flex; gap: 6px; }
     .lf-path-row input {
@@ -528,7 +561,7 @@
 
     <div class="statusbar">
       <span id="status-left">就绪</span>
-      <span id="status-right">离线只读预览 · Office Viewer v1.3</span>
+      <span id="status-right">离线只读预览 · Office Viewer v1.4</span>
     </div>
   </div>
   <!-- INLINE_SCRIPT -->

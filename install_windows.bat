@@ -3,7 +3,7 @@ chcp 65001 >nul
 setlocal EnableDelayedExpansion
 
 echo ========================================================
-echo   Antigravity Office Viewer v1.3.0 - Windows Installer
+echo   Antigravity Office Viewer v1.4.0 - Windows Installer
 echo   Supports: .docx / .doc / .xlsx / .xlsm / .xls / .pptx / .ppt
 echo ========================================================
 echo.

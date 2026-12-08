@@ -4,19 +4,11 @@ import {
   applyHostStyleVariables,
 } from "@modelcontextprotocol/ext-apps";
 import * as XLSX from "xlsx";
+import { renderLargeFilePicker } from "./large-file-picker";
 
 interface FilePayload {
   name?: string;
   resourceUri?: string;
-}
-
-interface LocatedFile {
-  path: string;
-  name: string;
-  dir: string;
-  sizeBytes: number;
-  mtimeMs: number;
-  mtimeIso: string;
 }
 
 const ROWS_PER_PAGE = 500;
@@ -321,105 +313,39 @@ async function loadBrowserFile(file: File) {
   }
 }
 
-async function showLargeFilePanel(reasonText?: string, customSearchPath?: string) {
-  el.stateOverlay.classList.remove("hidden");
-  el.stateOverlay.innerHTML = `
-    <div class="state-card large-card">
-      <div class="state-badge">大文件突破模式（突破 10 MiB 限制）</div>
-      <div class="state-title">${escapeHtml(currentFileName || "Excel 工作簿")}</div>
-      <div class="state-detail">${escapeHtml(reasonText || "文件超出默认 10 MiB 通道上限，可通过分片直读或本地拖入预览。")}</div>
-
-      <div class="lf-section">
-        <div class="lf-label">1. 本机自动定位结果</div>
-        <div id="lf-matches" class="lf-matches"><div class="lf-muted">正在搜索同名工作簿…</div></div>
-      </div>
-
-      <div class="lf-section">
-        <div class="lf-label">2. 手动粘贴文件路径或所在文件夹</div>
-        <div class="lf-path-row">
-          <input id="lf-path-input" type="text" placeholder="例如 /path/to/Data.xlsx 或 D:\\Docs\\Data.xlsx" value="${escapeHtml(customSearchPath || "")}" />
-          <button id="lf-path-go" class="btn-secondary">定位</button>
-        </div>
-      </div>
-
-      <div class="lf-section">
-        <div class="lf-label">3. 或直接拖入 / 选择本地 .xlsx / .xlsm / .xls（无 10 MiB 上限）</div>
-        <label id="lf-dropzone" class="lf-dropzone">
-          <input id="lf-file-input" type="file" accept=".xlsx,.xlsm,.xls" style="display:none" />
-          <span>点击选择本地工作簿，或直接拖拽到此处</span>
-        </label>
-      </div>
-    </div>
-  `;
-
-  const pathInput = document.getElementById("lf-path-input") as HTMLInputElement;
-  const pathGo = document.getElementById("lf-path-go") as HTMLButtonElement;
-  const dropzone = document.getElementById("lf-dropzone") as HTMLLabelElement;
-  const fileInput = document.getElementById("lf-file-input") as HTMLInputElement;
-
-  const triggerLocate = async (customPath?: string) => {
-    const host = document.getElementById("lf-matches");
-    if (!host) return;
-    host.innerHTML = `<div class="lf-muted">正在搜索…</div>`;
-    try {
-      const res = await callToolJson<{ matches: LocatedFile[] }>("ov_locate_file", {
-        filename: currentFileName || "",
-        customPath: customPath || undefined,
-      });
-      const excelMatches = res.matches.filter((m) => /\.(xlsx|xlsm|xls)$/i.test(m.name));
-      if (!excelMatches.length) {
-        host.innerHTML = `<div class="lf-muted">未找到同名工作簿，请粘贴路径或直接拖入文件。</div>`;
-        return;
-      }
-      host.innerHTML = "";
-      for (const m of excelMatches) {
-        const row = document.createElement("div");
-        row.className = "lf-match-item";
-        row.innerHTML = `
-          <div class="lf-match-info">
-            <div class="lf-match-name">${escapeHtml(m.name)} <span class="lf-size">${escapeHtml(formatBytes(m.sizeBytes))}</span></div>
-            <div class="lf-match-path" title="${escapeHtml(m.path)}">${escapeHtml(m.dir)} · ${escapeHtml(formatTime(m.mtimeIso))}</div>
-          </div>
-          <div class="lf-match-btns">
-            <button class="btn-primary act-chunk">分片直读渲染</button>
-            <button class="btn-ghost act-ext">本机 Excel 打开</button>
-          </div>
-        `;
-        row.querySelector(".act-chunk")?.addEventListener("click", () => {
-          void loadLocalFileChunked(m.path);
-        });
-        row.querySelector(".act-ext")?.addEventListener("click", () => {
-          void callToolJson("ov_open_external", { filePath: m.path });
-        });
-        host.appendChild(row);
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      host.innerHTML = `<div class="lf-muted">自动搜索未就绪（${escapeHtml(msg)}），可直接使用下方本地拖入读取。</div>`;
-    }
-  };
-
-  pathGo.addEventListener("click", () => void triggerLocate(pathInput.value.trim()));
-  pathInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") void triggerLocate(pathInput.value.trim());
+async function showLargeFilePanel(
+  reasonText?: string,
+  customSearchPath?: string,
+  preferLargeOnly = false
+) {
+  renderLargeFilePicker({
+    overlayEl: el.stateOverlay,
+    badgeText: "大文件突破模式（突破 10 MiB 限制）",
+    defaultTitle: "Excel 工作簿",
+    fileName: currentFileName,
+    reasonText:
+      reasonText || "文件超出默认 10 MiB 通道上限，可通过分片直读或本地拖入预览。",
+    customSearchPath,
+    preferLargeOnly,
+    extRegex: /\.(xlsx|xlsm|xls)$/i,
+    acceptAttr: ".xlsx,.xlsm,.xls",
+    dropLabel: "点击选择本地 .xlsx / .xlsm / .xls 工作簿，或直接拖拽到此处",
+    pathPlaceholder: "例如 /path/to/Data.xlsx 或 D:\\Docs\\Project",
+    callTool: callToolJson,
+    actions: [
+      {
+        label: "分片直读渲染",
+        variant: "primary",
+        onClick: (m) => void loadLocalFileChunked(m.path),
+      },
+      {
+        label: "本机 Excel 打开",
+        variant: "ghost",
+        onClick: (m) => void callToolJson("ov_open_external", { filePath: m.path }),
+      },
+    ],
+    onBrowserFile: (f) => void loadBrowserFile(f),
   });
-  fileInput.addEventListener("change", () => {
-    const f = fileInput.files?.[0];
-    if (f) void loadBrowserFile(f);
-  });
-  dropzone.addEventListener("dragover", (e) => {
-    e.preventDefault();
-    dropzone.classList.add("drag-over");
-  });
-  dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drag-over"));
-  dropzone.addEventListener("drop", (e) => {
-    e.preventDefault();
-    dropzone.classList.remove("drag-over");
-    const f = e.dataTransfer?.files?.[0];
-    if (f) void loadBrowserFile(f);
-  });
-
-  void triggerLocate(customSearchPath);
 }
 
 el.tableHost.addEventListener("click", (e) => {
@@ -471,12 +397,14 @@ async function loadFile(file: FilePayload | null | undefined) {
   } catch (err) {
     loadedUri = null;
     const msg = err instanceof Error ? err.message : String(err);
-    const isTooLarge = /10\s*m|size|limit|large|exceed|too big/i.test(msg);
+    const isTooLarge = /10\s*m|size|limit|large|exceed|too big|failed to read antigravity-file/i.test(msg);
     el.fileMeta.textContent = isTooLarge ? "> 10 MiB" : "直读受限";
     void showLargeFilePanel(
       isTooLarge
-        ? `该工作簿超过 Antigravity 默认 10 MiB 上限（${msg}）。可通过下方一键分片直读或本地拖入预览：`
-        : `默认通道未能直接读取（${msg}）。你可以通过下方大文件通道继续预览：`
+        ? `该工作簿疑似超过 Antigravity 默认 10 MiB 上限（${msg}），已自动优先筛选 > 10 MiB 的同名工作簿：`
+        : `默认通道未能直接读取（${msg}）。你可以通过下方大文件通道继续预览：`,
+      undefined,
+      isTooLarge
     );
   }
 }
@@ -578,7 +506,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 const app = new App(
-  { name: "OfficeExcelViewer", version: "1.3.0" },
+  { name: "OfficeExcelViewer", version: "1.4.0" },
   {},
   { autoResize: false }
 );
